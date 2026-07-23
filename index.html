@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>लोकसेवा आयोग - CBT परीक्षा प्रणाली (सेट २)</title>
+  <style>
+    :root { --primary: #1a73e8; --secondary: #34a853; --danger: #ea4335; --bg: #f8f9fa; --card: #ffffff; --text: #202124; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); margin: 0; padding: 0; color: var(--text); }
+    header { background-color: var(--primary); color: white; padding: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 1000; }
+    .container { max-width: 800px; margin: 20px auto; padding: 20px; background: var(--card); border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; font-weight: bold; }
+    input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+    .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; color: white; background-color: var(--primary); font-size: 1rem; }
+    .btn-success { background-color: var(--secondary); }
+    .btn-admin { background-color: #5f6368; margin-top: 10px; }
+    .hidden { display: none; }
+    .question-card { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+    .options-group { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .option-label { display: flex; align-items: center; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; }
+    .option-label input { margin-right: 10px; width: auto; }
+    
+    /* Timer Box Styling */
+    .timer-box { font-size: 1.2rem; font-weight: bold; background: #fff; color: #ea4335; border: 2px solid #ea4335; padding: 5px 15px; border-radius: 20px; }
+    
+    /* Answer Key Styles */
+    .ans-correct { background-color: #d4edda !important; border-color: #c3e6cb !important; color: #155724; font-weight: bold; }
+    .ans-wrong { background-color: #f8d7da !important; border-color: #f5c6cb !important; color: #721c24; }
+    .correct-badge { margin-left: auto; font-size: 0.85rem; font-weight: bold; color: #155724; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; min-width: 600px;}
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background-color: #f1f3f4; }
+    .result-summary { font-size: 1.1rem; line-height: 1.6; border: 2px solid #ddd; padding: 15px; border-radius: 8px; background: #eef; }
+    .note { font-size: 0.9rem; color: #666; margin-bottom: 15px; }
+  </style>
+</head>
+<body>
+
+<header style="display:flex; justify-content:space-between; align-items:center; padding: 10px 20px;">
+  <h3 style="margin:0;">लोकसेवा आयोग नमुना परीक्षा - सेट २</h3>
+  <div id="timer-container" class="hidden">
+    <span class="timer-box" id="timer">45:00</span>
+  </div>
+</header>
+
+<!-- STEP 1: Registration Form -->
+<div id="registration-section" class="container">
+  <h3>परीक्षा सुरु गर्नुअघि विवरण भर्नुहोस्</h3>
+  <p class="note"><b>नियमहरू:</b> कुल प्रश्न: ५० | समय: ४५ मिनेट | सही उत्तर: +२ अंक | गलत उत्तर: -०.४ अंक | उत्तीर्णाङ्क: ४५</p>
+  <form id="student-form" onsubmit="startExam(event)">
+    <div class="form-group"><label>पूरा नाम:</label><input type="text" id="std-name" required placeholder="राम शर्मा"></div>
+    <div class="form-group"><label>मोबाइल नम्बर (१० अंक):</label><input type="tel" id="std-phone" pattern="[0-9]{10}" maxlength="10" required placeholder="98XXXXXXXX"></div>
+    <div class="form-group"><label>ठेगाना:</label><input type="text" id="std-address" required placeholder="काठमाडौँ"></div>
+    <button type="submit" class="btn btn-success">परीक्षा सुरु गर्नुहोस्</button>
+  </form>
+  <button type="button" class="btn btn-admin" onclick="showAdminLogin()">Admin Panel</button>
+</div>
+
+<!-- STEP 2: Exam Section -->
+<div id="exam-section" class="container hidden">
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #ccc; padding-bottom:10px; margin-bottom:15px;">
+    <div><strong>विद्यार्थी:</strong> <span id="disp-name"></span></div>
+    <div><strong>फोन:</strong> <span id="disp-phone"></span></div>
+  </div>
+  <form id="quiz-form">
+    <div id="questions-container"></div>
+    <button type="button" class="btn btn-success" onclick="submitExam(false)">परीक्षा बुझाउनुहोस् (Submit)</button>
+  </form>
+</div>
+
+<!-- STEP 3: Student Result & Review Screen -->
+<div id="result-section" class="container hidden">
+  <h3>परीक्षा समाप्त भयो!</h3>
+  <div id="student-score-summary" class="result-summary"></div>
+  <br>
+  <h3>उत्तरकुञ्जिका (Answer Key & Review)</h3>
+  <p class="note">तल तपाईंले गर्नुभएका उत्तरहरू र सही उत्तरहरू हेर्न सक्नुहुन्छ:</p>
+  <div id="review-container"></div>
+  <br>
+  <button type="button" class="btn" onclick="showRegistration()">मुख्य पृष्ठमा जानुहोस्</button>
+</div>
+
+<!-- STEP 4: Admin Login -->
+<div id="admin-login-section" class="container hidden">
+  <h3>Admin Login</h3>
+  <div class="form-group">
+    <label>Admin Password:</label>
+    <input type="password" id="admin-pass" placeholder="Password हाल्नुहोस्">
+  </div>
+  <button type="button" class="btn" onclick="verifyAdmin()">Login</button>
+  <button type="button" class="btn btn-admin" onclick="showRegistration()">Back</button>
+</div>
+
+<!-- STEP 5: Admin Dashboard -->
+<div id="admin-dashboard" class="container hidden">
+  <h3>विद्यार्थीहरूको नतिजा</h3>
+  <div style="display:flex; gap:10px; margin-bottom:15px;">
+    <button type="button" class="btn btn-admin" onclick="showRegistration()">मुख्य पृष्ठ</button>
+    <button type="button" class="btn btn-success" onclick="exportToCSV()">Export Excel (CSV)</button>
+    <button type="button" class="btn" onclick="clearData()" style="background:var(--danger);">Clear Data</button>
+  </div>
+  <div style="overflow-x:auto;">
+    <table id="admin-table">
+      <thead>
+        <tr>
+          <th>मिति</th><th>नाम</th><th>फोन</th><th>ठेगाना</th><th>सही</th><th>गलत</th><th>छोडेको</th><th>अंक</th><th>नतिजा</th>
+        </tr>
+      </thead>
+      <tbody id="student-records-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const MY_SECRET_PASSWORD = "मिल्ने_गोप्य_पासवर्ड"; // <-- यहाँ आफ्नो नयाँ पासवर्ड राख्नुहोस्
+  const EXAM_TIME_MINUTES = 45; // ४५ मिनेटको टाइमर
+
+  const quizData = [
+    {id:1,q:"१. चिनीको कचौरा (bowl of sugar) भनेर कुन मुलुकलाई चिनिन्छ?",options:["टर्की","क्युवा","युनान","बेल्जियम"],ans:"B"},
+    {id:2,q:"२. 'I never hesitate to say that Nepal is the most beautiful as well varied country in the world' भनी कसले भनेका थिए?",options:["महात्मा गान्धी","टोनी हेगन","अब्राहम लिङ्कन","गौतम बुद्ध"],ans:"B"},
+    {id:3,q:"३. भनाइ मूल्याङ्कन गर्नुहोस्।\n१. नेपालले विश्वको करिब ०.३ प्रतिशत भूभाग ओगटेको छ।\n२. विचित्रताको भण्डार भएको मुलुकको उपनामले नेपाललाई चिनिन्छ।",options:["१ मात्र ठीक","२ मात्र ठीक","दुवै ठीक","दुवै बेठीक"],ans:"B"},
+    {id:4,q:"४. सयुक्त राष्ट्रसंघीय वातावरण कार्यक्रम (UNEP) को प्रधान कार्यालय कहाँ रहेको छ?",options:["रुवान्डा","जर्मनी","स्वीडेन","केन्या"],ans:"D"},
+    {id:5,q:"५. पर्यावरण विज्ञान (Ecology) का प्रथम प्रयोगकर्ता को हुन्?",options:["अर्नेस्ट ह्याकेल","ए जी ट्रान्सली","ई डी विल्सन","बार्वरा वार्ड"],ans:"A"},
+    {id:6,q:"६. प्रथम विश्वयुद्धको अन्त्य भएको करिब कति वर्ष पछि दोस्रो विश्वयुद्धको सुरु भएको थियो?",options:["२० वर्ष","२२ वर्ष","२१ वर्ष","१९ वर्ष"],ans:"C"},
+    {id:7,q:"७. नेपालको इतिहासमा मध्यकाल कति वर्ष चलेको थियो?",options:["८८९ वर्ष","७८९ वर्ष","६८९ वर्ष","५८९ वर्ष"],ans:"A"},
+    {id:8,q:"८. नेपालको इतिहासलाई कति भागमा विभाजन गरेर अध्ययन गरिन्छ?",options:["३ भागमा","४ भागमा","५ भागमा","२ भागमा"],ans:"B"},
+    {id:9,q:"९. फागुन शुक्ल पूर्णिमामा देहायका मध्ये कुन पर्व मनाइन्छ?",options:["श्रीपञ्चमी","होली","महाशिवरात्री","घोडेजात्रा"],ans:"B"},
+    {id:10,q:"१०. 'पाता मेला' नेपालको कुन आदिवासी ले मनाउने पर्व हो?",options:["नेवार","सतार","मगर","थारु"],ans:"D"},
+    {id:11,q:"११. नेपाल सँग हवाई सम्झौता गर्ने पहिलो मुलुक कुन हो?",options:["पाकिस्तान","भारत","आस्ट्रिया","नर्वे"],ans:"B"},
+    {id:12,q:"१२. अर्थोडक्स कुन खेतीसँग सम्बन्धित रहेको छ?",options:["चिया","कफी","धान","अलैंची"],ans:"A"},
+    {id:13,q:"१३. एक गाउँ एक उत्पादन कार्यक्रम अन्तर्गत सुन्तला खेतिका लागि छनोट जिल्ला कुन हो?",options:["स्याङ्जा","सिन्धुली","भोजपुर","सल्यान"],ans:"A"},
+    {id:14,q:"१४. औद्योगिक प्रवर्द्धन बोर्डको अध्यक्ष को हुने व्यवस्था रहेको छ?",options:["उद्योग मन्त्री","प्रधानमन्त्री","उद्योग राज्यमन्त्री","सभामुख"],ans:"A"},
+    {id:15,q:"१५. देहायका मध्ये कुन औद्योगिक क्षेत्र भारतको सहयोगमा निर्माण भएको हो?",options:["भक्तपुर औद्योगिक क्षेत्र","हेटौंडा औद्योगिक क्षेत्र","पाटन औद्योगिक क्षेत्र","विरेन्द्रनगर औद्योगिक क्षेत्र"],ans:"C"},
+    {id:16,q:"१६. निम्नमध्ये कुन कानूनको प्रमुख विशेषता होइन?",options:["बाध्यकारी प्रकृतिको हुन्छ","समयको माग अनुसार परिवर्तनशील हुन्छ","मानिसको इच्छाले बनाइन्छ","समाजको हितका लागि हुन्छ"],ans:"C"},
+    {id:17,q:"१७. नेपालमा नदीको नामको आधारमा नामाकरण गरिएका प्रदेशहरू कति वटा छन्?",options:["२ वटा","३ वटा","४ वटा","५ वटा"],ans:"C"},
+    {id:18,q:"१८. नेपालको वर्तमान संविधान अनुसार देहायका मध्ये कुनचाँही मौलिक हकमा पर्दैन?",options:["महिलाको हक","जनजातिको हक","दलितको हक","ज्येष्ठ नागरिकको हक"],ans:"B"},
+    {id:19,q:"१९. गाउँपालिका र नगरपालिकाको नाम तोक्ने अधिकार कसलाई छ?",options:["प्रदेश सरकारको परामर्शमा नेपाल सरकार","सम्बन्धित पालिकाको परामर्शमा प्रदेश सरकार","सम्बन्धित पालिकाको परामर्शमा नेपाल सरकार","सम्बन्धित पालिका"],ans:"B"},
+    {id:20,q:"२०. स्थानीय तहको व्यवस्थापन बारे नेपालको संविधानको कुन अनुसूचीमा उल्लेख गरिएको छ?",options:["अनुसूची ६","अनुसूची ७","अनुसूची ८","अनुसूची ९"],ans:"C"},
+    {id:21,q:"२१. नेपालको परराष्ट्र नीति संचालनको सम्बन्धमा कुन भनाई ठिक छ?\n१. संयुक्त राष्ट्र संघको बडापत्र\n२. अन्तर्राष्ट्रिय कानून",options:["१ ठिक","२ ठिक","१ र २ दुवै ठिक","१ र २ दुवै बेठिक"],ans:"C"},
+    {id:22,q:"२२. UNO को सदस्यता त्याग गर्ने पहिलो राष्ट्र कुन हो?",options:["कम्बोडिया","इन्डोनेसिया","इथोपिया","मलेसिया"],ans:"B"},
+    {id:23,q:"२३. सार्कको स्थापना कहिले भएको हो?",options:["१९८३ डिसेम्बर ८","१९८४ डिसेम्बर ८","१९८५ डिसेम्बर ८","१९८६ डिसेम्बर ८"],ans:"C"},
+    {id:24,q:"२४. सार्क मुलुकमा नेपालसँग दौत्य सम्बन्ध कायम भएको पहिलो देखि पछाडीको क्रम कुन सही हो?",options:["भारत, श्रीलंका, पाकिस्तान, अफगानिस्तान, बंगलादेश, माल्दिभ्स र भुटान","अफगानिस्तान, भारत, श्रीलंका, पाकिस्तान, बंगलादेश, माल्दिभ्स र भुटान","भारत, बंगलादेश, माल्दिभ्स, श्रीलंका, पाकिस्तान, अफगानिस्तान र भुटान","भारत, बंगलादेश, माल्दिभ्स, श्रीलंका, पाकिस्तान, भुटान र अफगानिस्तान"],ans:"A"},
+    {id:25,q:"२५. BIMSTEC को पछिल्लो सदस्य राष्ट्र तलका मध्ये कुन चाँही हो?",options:["म्यानमार","नेपाल","थाइल्याण्ड","भारत"],ans:"B"},
+    {id:26,q:"२६. कुन वैज्ञानिकलाई Prince of Experiment का नामले पनि चिनिन्छ?",options:["सर आइज्याक न्युटन","जोन डाल्टन","चार्ल्स डार्विन","माइकल फराडे"],ans:"D"},
+    {id:27,q:"२७. अस्पतालमा डाक्टरसँग लाग्ने डरलाई के भनिन्छ?",options:["Doctophobia","Lalophobia","Latrophobia","Thalossophobia"],ans:"C"},
+    {id:28,q:"२८. International Telecommunication Union (ITU) को प्रधान कार्यालय कहाँ रहेको छ?",options:["लण्डन","पेरिस","न्यूयोर्क","जेनेभा"],ans:"D"},
+    {id:29,q:"२९. कार्बनयुक्त यौगिकलाई जलाउन कुन मेशिन वा उपकरण प्रयोग गरिन्छ?",options:["इन्सिनरेटर","ऑटोक्लेव","इलेक्ट्रोफोरेसिस","क्रायोजेनिक च्याम्बर"],ans:"A"},
+    {id:30,q:"३०. सैन्य शक्ति सूचकांक, २०२४ मा नेपाल कति औँ स्थानमा रहेको छ?",options:["१०८ औँ","१२८ औँ","१०९ औँ","८० औँ"],ans:"B"},
+    {id:31,q:"३१. संगठनको लक्ष्य तथा उद्देश्य अनुरुप कार्यालयले गर्ने कार्यहरू पनि भिन्न-भिन्न रहने गर्दछन्। समग्रमा कार्यालयबाट हुने कार्यलाई कति भागमा विभाजन गर्न सकिन्छ?",options:["२","३","४","५"],ans:"A"},
+    {id:32,q:"३२. तलका मध्ये कुन संचारको माध्यम हैन?",options:["घडी","रेडियो","इमेल","पत्रपत्रिका"],ans:"A"},
+    {id:33,q:"३३. फाइलिङ प्रणालीमा देखिएका समस्याहरू तलका मध्ये कुन हो?",options:["फाइलिंगलाई व्यवस्थित गर्ने प्रभावकारी कानून नहुनु","फाइलिंगसँग सम्बन्धित दक्ष जनशक्ति नहुनु","परम्परागत शैलीमा आधारित फाईलिंगको प्रयोग गरिनु","माथिका सबै"],ans:"D"},
+    {id:34,q:"३४. सार्वजनिक सेवा प्रवाहको आधुनिक अवधारणामा देहायको कुन मान्यता रहेको पाइन्छ?",options:["सिमित विषयको क्षेत्र","प्रक्रियामुखी भन्दा नतिजामुखी सेवा","ग्राहकमुखि अवधारणा","माथिका सबै"],ans:"D"},
+    {id:35,q:"३५. आधारभूत मानवीय मूल्य तलका मध्ये कुन हो?",options:["सामाजिक समानता","अनुशासन","आदर तथा भाईचारा","माथिका सबै"],ans:"D"},
+    {id:36,q:"३६. २१ वटा सुन्तला रु. १२० मा बेच्दा ६ वटा सुन्तलाको क्रय मूल्य बराबर नोक्सान हुन्छ भने एउटा सुन्तलाको क्रय मूल्य कति होला?",options:["Rs. 5","Rs. 6","Rs. 7","Rs. 8"],ans:"D"},
+    {id:37,q:"३७. प्रतिदिन ८ घण्टाका दरले ३० जनाले ४० दिनमा २६० वटा खेलौना बनाउन सक्छन्। प्रतिदिन ६ घण्टाका दरले २० जनाले कति दिनमा ५२ वटा खेलौना बनाउन सक्छन्?",options:["८ दिन","१० दिन","१२ दिन","१४ दिन"],ans:"A"},
+    {id:38,q:"३८. एउटा वर्गको प्रत्येक भुजालाई २० प्रतिशतले बढाउँदा क्षेत्रफलमा कति प्रतिशतले वृद्धि हुन्छ?",options:["२०%","४०%","४४%","५०%"],ans:"C"},
+    {id:39,q:"३९. एउटा कक्षामा भएका ५ जना विद्यार्थीहरूको औसत उमेर ९ वर्ष छ। त्यहाँ भएका ४ जना विद्यार्थीहरूको उमेर क्रमशः ५, ७, ८ र १५ छ भने बाँकी रहेको विद्यार्थीको उमेर कति होला?",options:["९ वर्ष","१० वर्ष","१२ वर्ष","१४ वर्ष"],ans:"B"},
+    {id:40,q:"४०. तलका भिन्नहरू मध्ये कुन भिन्न ३/४ भन्दा ठुलो र ५/६ भन्दा सानो छ?",options:["१/२","२/३","४/५","९/१०"],ans:"C"},
+    {id:41,q:"४१. विश्वमा निजीकरणको विकास कुन देशबाट भएको हो?",options:["अमेरिका","जर्मनी","बेलायत","जापान"],ans:"C"},
+    {id:42,q:"४२. विश्वमा निजीकरणको अवधारणा बेलायतबाट कहिले विकसित भएको हो?",options:["सन् १९७०","सन् १९८०","सन् १९९०","सन् १९६०"],ans:"B"},
+    {id:43,q:"४३. हाल अस्तित्वमा रहेका सार्वजनिक संस्था कतिवटा छन्?",options:["४५ वटा","४४ वटा","४२ वटा","४६ वटा"],ans:"B"},
+    {id:44,q:"४४. नेपाल ट्रेडिङ लि. र नेपाल खाद्य संस्थान गाभिएर बनेको नयाँ कम्पनीको नाम के हो?",options:["खाद्य व्यवस्था तथा व्यापार कम्पनी लिमिटेड","कृषि तथा व्यापार कम्पनी लिमिटेड","खाद्य विकास कम्पनी लिमिटेड","व्यापार व्यवस्था कम्पनी लिमिटेड"],ans:"A"},
+    {id:45,q:"४५. संस्थागत सुशासनको सिद्धान्त कुन हो?",options:["गोप्यता","उत्तरदायित्व","दबाब","पक्षपात"],ans:"B"},
+    {id:46,q:"४६. हरिसिद्धि ईंटा तथा टायल कारखाना लिमिटेड कहिले निजीकरण भयो?",options:["२०५०/०३/१४","२०४९/०३/१४","२०५२/०१/१०","२०६०/०१/१४"],ans:"B"},
+    {id:47,q:"४७. विश्वव्यापीकरण भन्नाले के जनाउँछ?",options:["राष्ट्रिय कानूनको विस्तार","सामुदायिक सहकार्य","सरकारी लगानीको नियन्त्रण","व्यापार, पूँजी, श्रम, सेवा र सूचनाको निर्बाध अन्तरदेशीय प्रवाह"],ans:"D"},
+    {id:48,q:"४८. मानव संसाधन व्यवस्थापन कुन अवधारणा अन्तर्गत आउँछ?",options:["प्रशासनिक","वित्तीय","सामाजिक","प्राविधिक"],ans:"A"},
+    {id:49,q:"४९. निम्नमध्ये कुन सामाजिक लेखापरीक्षणको क्षेत्रभित्र पर्छ?",options:["वातावरण प्रदूषण","सामाजिक उत्तरदायित्व र सेवा प्रभाव","वित्तीय विवरण","कर नियम"],ans:"B"},
+    {id:50,q:"५०. नेपालको पहिलो बजेट कहिले प्रस्तुत भयो?",options:["२००८ माघ २१ गते","२०१० वैशाख १ गते","१९९० भदौ १५ गते","२०४० असोज ७ गते"],ans:"A"}
+  ];
+
+  let currentStudent = {};
+  let timerInterval;
+
+  function showRegistration() {
+    clearInterval(timerInterval);
+    document.getElementById('quiz-form').reset();
+    document.getElementById('timer-container').classList.add('hidden');
+    currentStudent = {};
+    toggleSections('registration-section');
+  }
+
+  function toggleSections(activeId) {
+    const sections = ['registration-section', 'exam-section', 'result-section', 'admin-login-section', 'admin-dashboard'];
+    sections.forEach(id => document.getElementById(id).classList.toggle('hidden', id !== activeId));
+    window.scrollTo(0,0);
+  }
+
+  function startExam(e) {
+    e.preventDefault();
+    currentStudent = {
+      name: document.getElementById('std-name').value,
+      phone: document.getElementById('std-phone').value,
+      address: document.getElementById('std-address').value,
+      date: new Date().toLocaleString('ne-NP')
+    };
+    document.getElementById('disp-name').innerText = currentStudent.name;
+    document.getElementById('disp-phone').innerText = currentStudent.phone;
+    renderQuestions();
+    toggleSections('exam-section');
+    document.getElementById('timer-container').classList.remove('hidden');
+    startTimer(EXAM_TIME_MINUTES * 60);
+  }
+
+  function startTimer(seconds) {
+    let timeRemaining = seconds;
+    const timerDisplay = document.getElementById('timer');
+    
+    timerInterval = setInterval(() => {
+      let min = Math.floor(timeRemaining / 60);
+      let sec = timeRemaining % 60;
+      min = min < 10 ? '0' + min : min;
+      sec = sec < 10 ? '0' + sec : sec;
+      timerDisplay.innerText = `${min}:${sec}`;
+
+      if (timeRemaining <= 0) {
+        clearInterval(timerInterval);
+        alert("समय सकियो! तपाईंको परीक्षा स्वतः बुझाइँदैछ।");
+        submitExam(true); // Auto-submit when time is up
+      }
+      timeRemaining--;
+    }, 1000);
+  }
+
+  function renderQuestions() {
+    const container = document.getElementById('questions-container');
+    container.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+    quizData.forEach((q, idx) => {
+      let optionsHTML = '';
+      q.options.forEach((opt, oIdx) => {
+        optionsHTML += `<label class="option-label"><input type="radio" name="q-${idx}" value="${letters[oIdx]}">${letters[oIdx]}) ${opt}</label>`;
+      });
+      container.innerHTML += `<div class="question-card"><p><strong>${q.q}</strong></p><div class="options-group">${optionsHTML}</div></div>`;
+    });
+  }
+
+  function submitExam(isAutoSubmit = false) {
+    if(!isAutoSubmit) {
+      if(!confirm("के तपाईं परीक्षा बुझाउन चाहनुहुन्छ?")) return;
+    }
+    clearInterval(timerInterval);
+    document.getElementById('timer-container').classList.add('hidden');
+
+    let correctCount = 0;
+    let wrongCount = 0;
+    let skippedCount = 0;
+    let userAnswers = [];
+
+    quizData.forEach((q, idx) => {
+      const selected = document.querySelector(`input[name="q-${idx}"]:checked`);
+      const userAns = selected ? selected.value : null;
+      userAnswers.push(userAns);
+
+      if(userAns) {
+        if(userAns === q.ans) correctCount++;
+        else wrongCount++;
+      } else {
+        skippedCount++;
+      }
+    });
+
+    const positiveMarks = correctCount * 2;
+    const negativeMarks = wrongCount * 0.4;
+    let finalScore = positiveMarks - negativeMarks;
+    if(finalScore < 0) finalScore = 0;
+    finalScore = Number(finalScore.toFixed(2));
+
+    const isPassed = finalScore >= 45;
+
+    currentStudent.correct = correctCount;
+    currentStudent.wrong = wrongCount;
+    currentStudent.skipped = skippedCount;
+    currentStudent.score = `${finalScore} / 100`;
+    currentStudent.status = isPassed ? "सफल (Pass)" : "असफल (Fail)";
+
+    // Local Storage save
+    let records = JSON.parse(localStorage.getItem('loksewa_records_set2') || '[]');
+    records.push(currentStudent);
+    localStorage.setItem('loksewa_records_set2', JSON.stringify(records));
+
+    // Summary Result
+    document.getElementById('student-score-summary').innerHTML = `
+      <p><b>विद्यार्थीको नाम:</b> ${currentStudent.name}</p>
+      <hr>
+      <p><b>सही उत्तर (Correct):</b> ${correctCount} × २ = +${positiveMarks}</p>
+      <p><b>गलत उत्तर (Wrong):</b> ${wrongCount} × ०.४ = -${negativeMarks.toFixed(1)}</p>
+      <p><b>छोडेको (Skipped):</b> ${skippedCount}</p>
+      <hr>
+      <p style="font-size: 1.3rem;"><b>कुल प्राप्तांक (Total Marks):</b> <span style="color:var(--primary);">${finalScore} / १००</span></p>
+      <p style="font-size: 1.2rem; color:${isPassed ? 'green' : 'red'};"><b>नतिजा (Result):</b> ${currentStudent.status}</p>
+    `;
+
+    // Render Answer Key / Review
+    renderReview(userAnswers);
+    toggleSections('result-section');
+  }
+
+  function renderReview(userAnswers) {
+    const container = document.getElementById('review-container');
+    container.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+
+    quizData.forEach((q, idx) => {
+      const userAns = userAnswers[idx];
+      let optionsHTML = '';
+
+      q.options.forEach((opt, oIdx) => {
+        const letter = letters[oIdx];
+        let classStyle = '';
+        let badge = '';
+
+        if (letter === q.ans) {
+          classStyle = 'ans-correct'; // Correct Answer
+          badge = '<span class="correct-badge">✓ सही उत्तर</span>';
+        } else if (letter === userAns && userAns !== q.ans) {
+          classStyle = 'ans-wrong'; // Selected Wrong Answer
+          badge = '<span class="correct-badge" style="color:#721c24;">✗ तपाईंको उत्तर</span>';
+        }
+
+        optionsHTML += `<div class="option-label ${classStyle}">
+          <span>${letter}) ${opt}</span> ${badge}
+        </div>`;
+      });
+
+      let statusBadge = userAns === q.ans ? '<span style="color:green; font-weight:bold;">[सही]</span>' : (userAns ? '<span style="color:red; font-weight:bold;">[गलत]</span>' : '<span style="color:gray; font-weight:bold;">[छोडेको]</span>');
+
+      container.innerHTML += `<div class="question-card">
+        <p><strong>${q.q} ${statusBadge}</strong></p>
+        <div class="options-group">${optionsHTML}</div>
+      </div>`;
+    });
+  }
+
+  function showAdminLogin() { toggleSections('admin-login-section'); }
+  
+  function verifyAdmin() {
+    const inputPass = document.getElementById('admin-pass').value;
+    if(inputPass === MY_SECRET_PASSWORD) { loadAdminDashboard(); }
+    else { alert("गलत पासवर्ड!"); }
+  }
+
+  function loadAdminDashboard() {
+    toggleSections('admin-dashboard');
+    const tbody = document.getElementById('student-records-table');
+    tbody.innerHTML = '';
+    let records = JSON.parse(localStorage.getItem('loksewa_records_set2') || '[]');
+    if(records.length === 0) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">डाटा उपलब्ध छैन।</td></tr>'; return; }
+    records.reverse().forEach(rec => {
+      tbody.innerHTML += `<tr>
+        <td>${rec.date}</td>
+        <td>${rec.name}</td>
+        <td>${rec.phone}</td>
+        <td>${rec.address}</td>
+        <td style="color:green;">${rec.correct}</td>
+        <td style="color:red;">${rec.wrong}</td>
+        <td>${rec.skipped}</td>
+        <td><b>${rec.score}</b></td>
+        <td style="color:${rec.status.includes('Pass') ? 'green' : 'red'};"><b>${rec.status}</b></td>
+      </tr>`;
+    });
+  }
+
+  function clearData() {
+    if(confirm("के तपाईं सबै विद्यार्थीको डाटा मेटाउन चाहनुहुन्छ? यो फिर्ता हुँदैन।")) {
+      localStorage.removeItem('loksewa_records_set2');
+      loadAdminDashboard();
+    }
+  }
+
+  function exportToCSV() {
+    let records = JSON.parse(localStorage.getItem('loksewa_records_set2') || '[]');
+    if(records.length === 0) { alert("निर्यात गर्नको लागि कुनै डाटा छैन।"); return; }
+    let csvData = 'मिति,नाम,फोन,ठेगाना,सही,गलत,छोडेको,अंक,नतिजा\n';
+    records.forEach(rec => { csvData += `${rec.date},${rec.name},${rec.phone},${rec.address},${rec.correct},${rec.wrong},${rec.skipped},${rec.score},${rec.status}\n`; });
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "Loksewa_Set2_Results.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+</script>
+</body>
+</html>
